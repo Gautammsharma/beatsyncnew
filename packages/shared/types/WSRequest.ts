@@ -1,4 +1,3 @@
-import { YoutubeTrackSchema } from "./basic";
 import { z } from "zod";
 import { CHAT_CONSTANTS, LOW_PASS_CONSTANTS } from "../constants";
 import { AudioSourceSchema, PositionSchema } from "./basic";
@@ -33,8 +32,7 @@ export const ClientActionEnum = z.enum([
   "SET_GLOBAL_VOLUME", // Set global volume for all clients
   "SEND_CHAT_MESSAGE", // Send a chat message,
   "AUDIO_SOURCE_LOADED", // Audio source loaded in response to a LOAD_AUDIO_SOURCE request
-  "CONTROL_YOUTUBE",
-  "ADD_YOUTUBE_TRACK",
+  "ADD_LIBRARY_TRACK",
   "REORDER_AUDIO_SOURCES", // Reorder audio sources in the room queue
   "SET_METRONOME", // Toggle metronome on/off for all clients
   "SET_LOW_PASS_FREQ", // Set low-pass filter cutoff frequency
@@ -170,9 +168,7 @@ export const LivenessPongSchema = z.object({
 });
 
 export const WSRequestSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("CONTROL_YOUTUBE"), videoId: YoutubeTrackSchema.shape.id,
-    action: z.enum(["play", "pause", "resume", "end"]), expectedAt: z.number().optional() }),
-  z.object({ type: z.literal("ADD_YOUTUBE_TRACK"), track: YoutubeTrackSchema }),
+  z.object({ type: z.literal("ADD_LIBRARY_TRACK"), url: z.string().max(250) }),
   PlayActionSchema,
   PauseActionSchema,
   NTPRequestPacketSchema,

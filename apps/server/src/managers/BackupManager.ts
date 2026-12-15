@@ -1,3 +1,4 @@
+import { findLibraryTrack } from "@beatsync/shared";
 import { RedisClient } from "bun";
 import pLimit from "p-limit";
 import {
@@ -39,14 +40,15 @@ export class BackupManager {
       const room = globalManager.getOrCreateRoom(roomId);
 
       // Concurrently validate all audio sources in R2 (no limit on concurrency)
-      const validationPromises = roomData.audioSources.map((source) => validateAudioFileExists(source.url));
+      const validationPromises = roomData.audioSources.map(async (source) =>
+        findLibraryTrack(source.url) ? true : validateAudioFileExists(source.url)
+      );
       const validationResults = await Promise.all(validationPromises);
 
       // Filter out audio sources that are not valid
       const validAudioSources = roomData.audioSources.filter((_, index) => validationResults[index]);
 
       // Restore audio sources
-      room.youtubeTracks = roomData.youtubeTracks ?? [];
       room.setAudioSources(validAudioSources);
 
       // Restore client data

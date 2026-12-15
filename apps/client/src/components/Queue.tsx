@@ -1,10 +1,7 @@
-import { useYoutubeQueue } from "@/store/youtube";
-import { controlYoutube } from "./room/YoutubePlayer";
 import React from "react";
 import { cn } from "@/lib/utils";
 import { useCanMutate, useGlobalStore } from "@/store/global";
 import { AnimatePresence, motion } from "motion/react";
-import LoadDefaultTracksButton from "./LoadDefaultTracksButton";
 import {
   closestCenter,
   DndContext,
@@ -19,8 +16,6 @@ import { restrictToVerticalAxis, restrictToWindowEdges } from "@dnd-kit/modifier
 import { QueueSortableItem } from "./QueueSortableItem";
 
 export const Queue = ({ className, ...rest }: React.ComponentProps<"div">) => {
-  const youtubeTracks = useYoutubeQueue((state) => state.tracks);
-  const currentVideo = useYoutubeQueue((state) => state.playback?.videoId);
   const audioSources = useGlobalStore((state) => state.audioSources);
   const isInitingSystem = useGlobalStore((state) => state.isInitingSystem);
   const broadcastReorder = useGlobalStore((state) => state.broadcastReorder);
@@ -54,29 +49,6 @@ export const Queue = ({ className, ...rest }: React.ComponentProps<"div">) => {
   return (
     <div className={cn("", className)} {...rest}>
       {/* <h2 className="text-xl font-bold mb-2 select-none">Beatsync</h2> */}
-      {!!youtubeTracks.length && (
-        <section aria-label="YouTube queue" className="mb-3 space-y-1">
-          {youtubeTracks.map((track) => (
-            <button
-              type="button"
-              key={track.id}
-              disabled={!canMutate}
-              aria-label={"Play " + track.title + " for the room"}
-              className={cn(
-                "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-neutral-800 disabled:opacity-60",
-                currentVideo === track.id && "bg-neutral-800 text-green-300"
-              )}
-              onClick={() => controlYoutube(track.id, "play")}
-            >
-              <span aria-hidden="true">▶</span>
-              <span>
-                {track.title}
-                <span className="block text-sm text-neutral-400">{track.artist} · YouTube</span>
-              </span>
-            </button>
-          ))}
-        </section>
-      )}
       <div className="space-y-1">
         {audioSources.length > 0 ? (
           canMutate ? (
@@ -119,7 +91,7 @@ export const Queue = ({ className, ...rest }: React.ComponentProps<"div">) => {
               })}
             </AnimatePresence>
           )
-        ) : youtubeTracks.length === 0 ? (
+        ) : (
           <motion.div
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -131,13 +103,12 @@ export const Queue = ({ className, ...rest }: React.ComponentProps<"div">) => {
             ) : canMutate ? (
               <>
                 <div className="text-sm text-neutral-400">No tracks yet</div>
-                <LoadDefaultTracksButton />
               </>
             ) : (
               "No tracks available"
             )}
           </motion.div>
-        ) : null}
+        )}
       </div>
     </div>
   );

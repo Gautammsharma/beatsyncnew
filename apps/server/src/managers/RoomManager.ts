@@ -1,4 +1,4 @@
-import { YoutubeTrackSchema, type YoutubePlayback, type YoutubeTrack } from "@beatsync/shared";
+import { findLibraryTrack } from "@beatsync/shared";
 import { calculateScheduleTimeMs, DEFAULT_CLIENT_RTT_MS } from "@/config";
 import { IS_DEMO_MODE } from "@/demo";
 import { deleteObjectsWithPrefix } from "@/lib/r2";
@@ -49,7 +49,6 @@ const RoomPlaybackStateSchema = z.object({
 type RoomPlaybackState = z.infer<typeof RoomPlaybackStateSchema>;
 
 const RoomBackupSchema = z.object({
-  youtubeTracks: z.array(YoutubeTrackSchema).max(100).optional(),
   clientDatas: z.array(ClientDataSchema),
   audioSources: z.array(AudioSourceSchema),
   globalVolume: z.number().min(0).max(1).default(1.0),
@@ -97,19 +96,6 @@ interface PendingPlayState {
  * Each room has its own instance of RoomManager.
  */
 export class RoomManager {
-  youtubeTracks: YoutubeTrack[] = [];
-  youtubePlayback: YoutubePlayback | null = null;
-
-  broadcastYoutubePlayback(server: BunServer): void {
-    sendBroadcast({
-      server,
-      roomId: this.roomId,
-      message: {
-        type: "ROOM_EVENT",
-        event: { type: "YOUTUBE_PLAYBACK", playback: this.youtubePlayback },
-      },
-    });
-  }
   private static readonly AUDIO_LOAD_TIMEOUT_MS = 3000; // 3 seconds max wait for audio loading
   // Liveness policy. NTP recency can't be used for liveness: backgrounded tabs have
   // throttled timers (no NTP) but still run message handlers, so they can answer PINGs.
@@ -200,7 +186,7 @@ export class RoomManager {
 
     // Store pending play state
     this.pendingPlay = {
-      clientsLoaded: new Set([initiatorClientId]),
+      clientsLoaded: new Set(findLibraryTrack(playAction.audioSource) ? [] : [initiatorClientId]),
       timeout,
       playAction,
       initiatorClientId,
@@ -241,7 +227,7 @@ export class RoomManager {
   /**
    * Process when a client reports they've loaded the audio source
    */
-  processClientLoadedAudioSource(clientId: string, server: BunServer): void {
+  processClientLoadedAudioSource(clientId: string, server: BunServer, sourceUrl?: string): void {
     if (IS_DEMO_MODE) {
       this.serverRef = server;
       this.demoAudioReadyClients.add(clientId);
@@ -255,6 +241,8 @@ export class RoomManager {
       );
       return;
     }
+
+    if (sourceUrl !== undefined && sourceUrl !== this.pendingPlay.playAction.audioSource) return;
 
     // Add client to loaded set
     this.pendingPlay.clientsLoaded.add(clientId);
@@ -999,7 +987,6 @@ export class RoomManager {
    */
   createBackup(): RoomBackupType {
     return {
-      youtubeTracks: this.youtubeTracks,
       clientDatas: Array.from(this.clientData.values()),
       audioSources: this.audioSources,
       globalVolume: this.globalVolume,

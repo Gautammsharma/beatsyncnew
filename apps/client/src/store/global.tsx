@@ -33,6 +33,7 @@ import {
   SetAudioSourcesType,
   SpatialConfigType,
   epochNow,
+  findLibraryTrack,
 } from "@beatsync/shared";
 import { Mutex } from "async-mutex";
 import { toast } from "sonner";
@@ -347,7 +348,8 @@ const getWaitTimeSeconds = (state: GlobalState, targetServerTime: number) => {
   return Math.max(0, (waitTimeMilliseconds - outputLatencyMs) / 1000);
 };
 
-const resolveAudioUrl = (url: string): string => (url.startsWith("/") ? `${getApiUrl()}${url}` : url);
+const resolveAudioUrl = (url: string): string =>
+  url.startsWith("/") && !findLibraryTrack(url) ? `${getApiUrl()}${url}` : url;
 
 const downloadBufferFromURL = async (data: { url: string; onProgress?: (loaded: number, total: number) => void }) => {
   const response = await fetch(resolveAudioUrl(data.url));
@@ -786,10 +788,20 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
           const audioIndex = state.findAudioIndexByUrl(data.audioSource);
           if (audioIndex === null) return;
 
-          const absoluteStartTime = audioContextManager.getContext().currentTime + retryDelayMs / 1000;
+          const compensation = (getFilteredOutputLatencyMs() + state.nudgeOffsetMs) / 1000;
+          const delay = Math.max(0, retryDelayMs / 1000 - compensation);
+          if (state.audioSources[audioIndex]?.status !== "loaded") {
+            if (state.audioSources[audioIndex]?.status === "idle") void loadAudioSource(data.audioSource);
+            setTimeout(() => {
+              const socket = get().socket;
+              if (socket?.readyState === WebSocket.OPEN) sendWSRequest({ ws: socket, request: { type: "SYNC" } });
+            }, 1000);
+            return;
+          }
+          const absoluteStartTime = audioContextManager.getContext().currentTime + delay;
           state.playAudio({
             offset: trackPositionAtRetry,
-            when: retryDelayMs / 1000,
+            when: delay,
             absoluteStartTime,
             audioIndex,
           });

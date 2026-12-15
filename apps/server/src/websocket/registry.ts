@@ -1,6 +1,6 @@
 import { requireCanMutate } from "./middlewares";
 import { sendBroadcast } from "@/utils/responses";
-import { ClientActionEnum, epochNow } from "@beatsync/shared";
+import { ClientActionEnum, findLibraryTrack } from "@beatsync/shared";
 import { handleAudioSourceLoaded } from "@/websocket/handlers/handleAudioSourceLoaded";
 import { handleDeleteAudioSources } from "@/websocket/handlers/handleDeleteAudioSources";
 import { handleLoadDefaultTracks } from "@/websocket/handlers/handleLoadDefaultTracks";
@@ -119,74 +119,20 @@ export const WS_REGISTRY: WebsocketRegistry = {
     handle: handleSendChatMessage,
     description: "Send a chat message to all clients in the room",
   },
-  CONTROL_YOUTUBE: {
+  ADD_LIBRARY_TRACK: {
+    description: "Add a BeatSync library track",
     handle: ({ ws, server, message }) => {
       const { room } = requireCanMutate(ws);
-      const index = room.youtubeTracks.findIndex((track) => track.id === message.videoId);
-      if (index < 0) return;
-      const current = room.youtubePlayback;
-      const executeAt = Math.max(epochNow() + 500, room.getScheduledExecutionTime());
-      if (message.action === "play") {
-        room.clearAudioLoadingState();
-        const native = room.getPlaybackState();
-        if (native.type === "playing") {
-          const pause = {
-            type: "PAUSE" as const,
-            audioSource: native.audioSource,
-            trackTimeSeconds: Math.max(
-              0,
-              native.trackPositionSeconds + (executeAt - native.serverTimeToExecute) / 1000
-            ),
-          };
-          if (room.updatePlaybackSchedulePause(pause, executeAt)) {
-            sendBroadcast({
-              server,
-              roomId: ws.data.roomId,
-              message: {
-                type: "SCHEDULED_ACTION",
-                scheduledAction: pause,
-                serverTimeToExecute: executeAt,
-              },
-            });
-          }
-        }
-        room.youtubePlayback = { videoId: message.videoId, playing: true, positionSeconds: 0, executeAt };
-      } else {
-        if (current?.videoId !== message.videoId || current.executeAt !== message.expectedAt) return;
-        if (message.action === "end") {
-          if (!current.playing) return;
-          const next = room.youtubeTracks[index + 1];
-          room.youtubePlayback = next ? { videoId: next.id, playing: true, positionSeconds: 0, executeAt } : null;
-        } else {
-          const playing = message.action === "resume";
-          if (playing === current.playing) return;
-          const elapsed = current.playing ? Math.max(0, executeAt - current.executeAt) / 1000 : 0;
-          room.youtubePlayback = {
-            ...current,
-            playing,
-            positionSeconds: Math.min(86400, current.positionSeconds + elapsed),
-            executeAt,
-          };
-        }
-      }
-      room.broadcastYoutubePlayback(server);
-    },
-  },
-  ADD_YOUTUBE_TRACK: {
-    description: "Add a YouTube song to the room",
-    handle: ({ ws, server, message }) => {
-      const { room } = requireCanMutate(ws);
-      if (
-        message.type !== "ADD_YOUTUBE_TRACK" ||
-        room.youtubeTracks.length >= 100 ||
-        room.youtubeTracks.some((t) => t.id === message.track.id)
-      )
-        return;
-      room.youtubeTracks.push(message.track);
+      const track = findLibraryTrack(message.url);
+      if (!track || room.getAudioSources().some((source) => source.url === track.url)) return;
+      const sources = room.addAudioSource({ url: track.url });
       sendBroadcast({
         server,
         roomId: ws.data.roomId,
-        message: { type: "ROOM_EVENT", event: { type: "YOUTUBE_QUEUE", tracks: room.youtubeTracks } },
+        message: {
+          type: "ROOM_EVENT",
+          event: { type: "SET_AUDIO_SOURCES", sources },
+        },
       });
     },
   },

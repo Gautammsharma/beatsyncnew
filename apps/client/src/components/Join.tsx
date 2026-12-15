@@ -87,7 +87,7 @@ export const Join = () => {
       {/* <AnnouncementBanner /> */}
       <div className="w-full px-2.5 lg:px-1 max-w-[28rem] mx-auto mt-24 lg:mt-28">
         <motion.div
-          className="flex flex-col items-center justify-center p-6 bg-neutral-900 rounded-lg border border-neutral-800 shadow-xl mx-auto"
+          className="flex flex-col items-center justify-center p-7 bg-gradient-to-b from-[#163b30] to-[#111614] rounded-3xl border border-emerald-100/10 shadow-xl mx-auto"
           initial={{ opacity: 0, y: 10, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
@@ -109,7 +109,7 @@ export const Join = () => {
             </motion.div>
           ) : null}
           <motion.h2
-            className="text-base font-medium tracking-tight mb-1 text-white"
+            className="text-2xl font-semibold tracking-tight mb-2 text-white"
             initial={{ opacity: 0, y: -5 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.13 }}
@@ -234,7 +234,7 @@ export const Join = () => {
             <div className="flex flex-col gap-3 mt-5">
               <motion.button
                 type="button"
-                className="px-5 py-2 bg-primary text-primary-foreground rounded-full font-medium text-sm tracking-wide cursor-pointer w-full hover:shadow-lg hover:shadow-zinc-50/50 transition-shadow duration-500 flex items-center justify-center"
+                className="px-5 py-2 bg-emerald-300 text-[#092217] rounded-full font-medium text-sm tracking-wide cursor-pointer w-full hover:shadow-lg hover:shadow-emerald-300/30 transition-shadow duration-500 flex items-center justify-center"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 whileHover={{

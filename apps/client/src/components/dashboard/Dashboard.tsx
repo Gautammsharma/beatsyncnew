@@ -33,7 +33,7 @@ export const Dashboard = ({ roomId }: DashboardProps) => {
   };
 
   return (
-    <div className="w-full h-dvh flex flex-col text-white bg-neutral-950">
+    <div className="w-full h-dvh flex flex-col text-white bg-[#070908]">
       <BeatFlash />
       {/* Top bar: Fixed height */}
       <TopBar roomId={roomId} />
@@ -49,7 +49,7 @@ export const Dashboard = ({ roomId }: DashboardProps) => {
           animate="visible"
         >
           {/* --- DESKTOP LAYOUT (lg+) --- */}
-          <div className="hidden lg:flex lg:flex-1 lg:overflow-hidden min-h-0">
+          <div className="hidden lg:flex lg:flex-1 lg:overflow-hidden min-h-0 lg:gap-2 lg:px-2 lg:pb-2">
             <Left className="flex" />
             <Main />
             <Right />

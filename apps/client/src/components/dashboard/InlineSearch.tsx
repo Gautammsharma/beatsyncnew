@@ -1,25 +1,34 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Plus, Search, X } from "lucide-react";
-import { YoutubeTrackSchema, type YoutubeTrack } from "@beatsync/shared";
+import { ArrowUpRight, Disc3, Plus, Search } from "lucide-react";
+import { findLibraryTrack, musicLibrary, type YoutubeTrack } from "@beatsync/shared";
 import { useCanMutate, useGlobalStore } from "@/store/global";
-import { useYoutubeQueue, youtubeHistoryKey } from "@/store/youtube";
 import { sendWSRequest } from "@/utils/ws";
 
-type Catalog = { songs: YoutubeTrack[]; playlists: { id: string; title: string }[] };
+type Discovery = { songs: YoutubeTrack[]; playlists: { id: string; title: string }[] };
+const artwork = [
+  "from-emerald-800 to-teal-300",
+  "from-indigo-900 to-fuchsia-400",
+  "from-rose-950 to-orange-400",
+  "from-blue-950 to-sky-400",
+  "from-violet-950 to-rose-400",
+  "from-lime-950 to-yellow-300",
+];
 
 export function InlineSearch() {
   const [query, setQuery] = useState("");
-  const [show, setShow] = useState(false);
-  const [result, setResult] = useState<{ key: string; catalog?: Catalog }>();
+  const [response, setResponse] = useState<{ query: string; data: Discovery }>();
   const input = useRef<HTMLInputElement>(null);
-  const socket = useGlobalStore((s) => s.socket);
   const canAdd = useCanMutate();
-  const tracks = useYoutubeQueue((s) => s.tracks);
-  const seed = useYoutubeQueue((s) => s.lastPlayed);
-  const trimmed = query.trim();
-  const key = JSON.stringify([trimmed, trimmed ? null : seed?.id]);
+  const socket = useGlobalStore((state) => state.socket);
+  const queue = useGlobalStore((state) => state.audioSources);
+  const selectedUrl = useGlobalStore((state) => state.selectedAudioUrl);
+  const current = selectedUrl ? findLibraryTrack(selectedUrl) : undefined;
+  const term = query.trim();
+  const discoveryQuery = term || current?.title.split(" - ")[0] || "";
+  const tracks = musicLibrary.filter((track) => track.title.toLowerCase().includes(term.toLowerCase()));
+  const discovery = response?.query === discoveryQuery ? response.data : undefined;
 
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
@@ -33,143 +42,109 @@ export function InlineSearch() {
   }, []);
 
   useEffect(() => {
-    if (!show) return;
+    if (!discoveryQuery) return;
     const controller = new AbortController();
-    const params = new URLSearchParams({ q: trimmed || seed?.artist || "pop hits" });
-    if (!trimmed && seed) params.set("seed", seed.id);
-    const timer = setTimeout(
-      async () => {
-        try {
-          const response = await fetch("/api/youtube?" + params, { signal: controller.signal });
-          if (!response.ok) throw new Error("Search failed");
-          const catalog: Catalog = await response.json();
-          if (!controller.signal.aborted) setResult({ key, catalog });
-        } catch {
-          if (!controller.signal.aborted) setResult({ key });
-        }
-      },
-      trimmed ? 280 : 0
-    );
+    const timer = setTimeout(async () => {
+      try {
+        const result = await fetch("/api/youtube?" + new URLSearchParams({ q: discoveryQuery }), {
+          signal: controller.signal,
+        });
+        if (!result.ok) return;
+        const data: Discovery = await result.json();
+        if (!controller.signal.aborted) setResponse({ query: discoveryQuery, data });
+      } catch {
+        // The audio library is available independently of discovery.
+      }
+    }, 280);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [key, seed, show, trimmed]);
-
-  function openSearch() {
-    setShow(true);
-    if (seed) return;
-    try {
-      const track = YoutubeTrackSchema.safeParse(JSON.parse(localStorage.getItem(youtubeHistoryKey) || "null"));
-      if (track.success) useYoutubeQueue.setState({ lastPlayed: track.data });
-    } catch {
-      /* Storage may be disabled. */
-    }
-  }
+  }, [discoveryQuery]);
 
   return (
-    <section
-      aria-label="Music search"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") setShow(false);
-      }}
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          openSearch();
-        }}
-        className="flex items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900 px-3 focus-within:border-neutral-400"
-      >
-        <Search size={18} className="text-neutral-400" />
+    <section aria-label="Music search" className="space-y-5">
+      <div className="flex items-center gap-3 rounded-full bg-black/35 px-4 ring-1 ring-white/15 focus-within:ring-emerald-300">
+        <Search size={19} className="text-emerald-200" />
         <input
           ref={input}
           type="search"
-          className="min-w-0 flex-1 bg-transparent py-3 outline-none"
-          placeholder="Search YouTube Music"
-          aria-label="Search YouTube Music"
+          className="min-w-0 flex-1 bg-transparent py-3 outline-none placeholder:text-neutral-400"
+          placeholder="Find a track or artist"
+          aria-label="Search music"
           maxLength={160}
           value={query}
-          onFocus={openSearch}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setShow(true);
-          }}
+          onChange={(event) => setQuery(event.target.value)}
         />
-        {show ? (
-          <button type="button" aria-label="Close search results" onClick={() => setShow(false)}>
-            <X size={18} />
-          </button>
-        ) : (
-          <kbd className="hidden rounded border border-neutral-700 px-2 text-xs text-neutral-400 sm:block">⌘ K</kbd>
+        <kbd className="hidden rounded border border-white/15 px-2 text-xs text-neutral-400 sm:block">⌘ K</kbd>
+      </div>
+      <div>
+        <h2 className="mb-3 text-lg font-semibold">{term ? "Playable matches" : "BeatSync collection"}</h2>
+        {!tracks.length && (
+          <p className="text-sm text-neutral-300">No audio tracks match. Try another search or upload a file.</p>
         )}
-      </form>
-      {show && (
-        <div className="mt-2 max-h-80 overflow-y-auto rounded-xl border border-neutral-800 bg-neutral-900 p-3">
-          {!trimmed && (
-            <h3 className="mb-2 text-sm font-medium">{seed ? "Because you played " + seed.title : "Discover music"}</h3>
-          )}
-          {result?.key !== key ? (
-            <p role="status" className="text-sm text-neutral-400">
-              Finding music…
-            </p>
-          ) : !result.catalog ? (
-            <p role="alert" className="text-sm text-neutral-400">
-              YouTube Music is temporarily unavailable.
-            </p>
-          ) : (
-            <>
-              {!result.catalog.songs.length && <p className="text-sm text-neutral-400">No songs found.</p>}
-              {result.catalog.songs.map((track) => {
-                const added = tracks.some((song) => song.id === track.id);
-                return (
-                  <div
-                    key={track.id}
-                    className="flex items-center justify-between gap-3 border-b border-neutral-800 py-2"
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          {tracks.map((track) => {
+            const added = queue.some((item) => item.source.url === track.url);
+            const [artist, title] = track.title.includes(" - ") ? track.title.split(" - ", 2) : ["", track.title];
+            return (
+              <article key={track.url} className="group rounded-2xl bg-neutral-900/90 p-2.5 ring-1 ring-white/10">
+                <div
+                  className={
+                    "relative grid aspect-[1.8] place-items-center rounded-xl bg-gradient-to-br " +
+                    artwork[musicLibrary.indexOf(track) % artwork.length]
+                  }
+                >
+                  <Disc3 aria-hidden="true" className="h-1/2 w-1/2 text-white/70" strokeWidth={1} />
+                  <button
+                    type="button"
+                    className="absolute bottom-2 right-2 grid size-9 place-items-center rounded-full bg-emerald-300 text-neutral-950 shadow-md hover:bg-emerald-200 disabled:opacity-55"
+                    aria-label={added ? title + " added" : "Add " + title}
+                    disabled={added || !canAdd || socket?.readyState !== 1}
+                    onClick={() =>
+                      socket && sendWSRequest({ ws: socket, request: { type: "ADD_LIBRARY_TRACK", url: track.url } })
+                    }
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate">{track.title}</span>
-                      <span className="block truncate text-sm text-neutral-400">{track.artist}</span>
-                    </span>
-                    <button
-                      type="button"
-                      className="flex shrink-0 items-center gap-1 rounded-md bg-neutral-800 px-3 py-1.5 text-sm hover:bg-neutral-700 disabled:opacity-50"
-                      aria-label={added ? track.title + " added" : "Add " + track.title}
-                      disabled={added || !canAdd || socket?.readyState !== 1 || tracks.length >= 100}
-                      onClick={() =>
-                        socket && sendWSRequest({ ws: socket, request: { type: "ADD_YOUTUBE_TRACK", track } })
-                      }
-                    >
-                      {added ? (
-                        "Added"
-                      ) : (
-                        <>
-                          <Plus size={14} /> Add
-                        </>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-              {!!result.catalog.playlists.length && (
-                <div className="pt-3">
-                  <h3 className="text-sm font-medium">Playlists</h3>
-                  {result.catalog.playlists.map((playlist) => (
-                    <a
-                      key={playlist.id}
-                      target="_blank"
-                      rel="noreferrer"
-                      href={"https://music.youtube.com/playlist?list=" + encodeURIComponent(playlist.id)}
-                      className="block py-1 text-sm text-neutral-300 hover:underline"
-                    >
-                      {playlist.title} ↗
-                    </a>
-                  ))}
+                    {added ? <span aria-hidden="true">✓</span> : <Plus size={19} />}
+                  </button>
                 </div>
-              )}
-            </>
-          )}
+                <p className="mt-2 truncate text-sm font-medium" title={title}>
+                  {title}
+                </p>
+                {artist && <p className="truncate text-xs text-neutral-400">{artist}</p>}
+              </article>
+            );
+          })}
         </div>
+      </div>
+      {discovery && (discovery.songs.length > 0 || discovery.playlists.length > 0) && (
+        <details className="rounded-xl bg-black/30 px-4 py-3">
+          <summary className="cursor-pointer text-sm font-medium">
+            {term ? "Explore on YouTube Music" : "Related songs and playlists on YouTube Music"}
+          </summary>
+          <div className="mt-2 space-y-1">
+            {[
+              ...discovery.songs
+                .slice(0, 5)
+                .map((song) => ({ ...song, url: "https://music.youtube.com/watch?v=" + encodeURIComponent(song.id) })),
+              ...discovery.playlists.map((playlist) => ({
+                ...playlist,
+                url: "https://music.youtube.com/playlist?list=" + encodeURIComponent(playlist.id),
+              })),
+            ].map((item) => (
+              <a
+                className="flex items-center justify-between gap-3 rounded py-1.5 text-sm text-neutral-300 hover:text-emerald-200"
+                key={item.url}
+                href={item.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span className="truncate">{item.title}</span>
+                <ArrowUpRight size={15} className="shrink-0" />
+              </a>
+            ))}
+          </div>
+        </details>
       )}
     </section>
   );
