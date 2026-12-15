@@ -12,6 +12,7 @@ type ScheduledAction = ExtractWSResponseFrom["SCHEDULED_ACTION"]["scheduledActio
 const ROOM_EVENT_REGISTRY: {
   [K in RoomEvent["type"]]: (event: Extract<RoomEvent, { type: K }>) => void;
 } = {
+  YOUTUBE_PLAYBACK: (event) => useYoutubeQueue.setState({ playback: event.playback }),
   YOUTUBE_QUEUE: (event) => useYoutubeQueue.setState({ tracks: event.tracks }),
   CLIENT_CHANGE: (event) => {
     useGlobalStore.getState().setConnectedClients(event.clients);

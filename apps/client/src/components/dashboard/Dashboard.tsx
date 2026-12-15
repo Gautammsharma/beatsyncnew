@@ -1,4 +1,3 @@
-import { YoutubeMusic } from "../YoutubeMusic";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useGlobalStore } from "@/store/global";
 import { Library, ListMusic, PartyPopper } from "lucide-react";
@@ -38,7 +37,6 @@ export const Dashboard = ({ roomId }: DashboardProps) => {
       <BeatFlash />
       {/* Top bar: Fixed height */}
       <TopBar roomId={roomId} />
-      <YoutubeMusic />
 
       {/* Show SyncProgress during reconnection (when user has already started but lost sync) */}
       {!isSynced && hasUserStartedSystem && !isLoadingAudio && <SyncProgress />}

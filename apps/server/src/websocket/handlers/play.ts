@@ -6,6 +6,11 @@ import type { HandlerFunction } from "@/websocket/types";
 export const handlePlay: HandlerFunction<ExtractWSRequestFrom["PLAY"]> = ({ ws, message, server }) => {
   const { room } = requireCanMutate(ws);
 
+  if (room.youtubePlayback && room.getAudioSources().some((source) => source.url === message.audioSource)) {
+    room.youtubePlayback = null;
+    room.broadcastYoutubePlayback(server);
+  }
+
   if (IS_DEMO_MODE) {
     // Skip audio loading coordination — audio is pre-cached on clients.
     // Broadcast play immediately to avoid 3s timeout dead air on stage.

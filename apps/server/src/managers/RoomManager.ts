@@ -1,4 +1,4 @@
-import { YoutubeTrackSchema, type YoutubeTrack } from "@beatsync/shared";
+import { YoutubeTrackSchema, type YoutubePlayback, type YoutubeTrack } from "@beatsync/shared";
 import { calculateScheduleTimeMs, DEFAULT_CLIENT_RTT_MS } from "@/config";
 import { IS_DEMO_MODE } from "@/demo";
 import { deleteObjectsWithPrefix } from "@/lib/r2";
@@ -98,6 +98,18 @@ interface PendingPlayState {
  */
 export class RoomManager {
   youtubeTracks: YoutubeTrack[] = [];
+  youtubePlayback: YoutubePlayback | null = null;
+
+  broadcastYoutubePlayback(server: BunServer): void {
+    sendBroadcast({
+      server,
+      roomId: this.roomId,
+      message: {
+        type: "ROOM_EVENT",
+        event: { type: "YOUTUBE_PLAYBACK", playback: this.youtubePlayback },
+      },
+    });
+  }
   private static readonly AUDIO_LOAD_TIMEOUT_MS = 3000; // 3 seconds max wait for audio loading
   // Liveness policy. NTP recency can't be used for liveness: backgrounded tabs have
   // throttled timers (no NTP) but still run message handlers, so they can answer PINGs.

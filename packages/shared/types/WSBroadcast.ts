@@ -1,4 +1,4 @@
-import { YoutubeTrackSchema } from "./basic";
+import { YoutubePlaybackSchema, YoutubeTrackSchema } from "./basic";
 import { z } from "zod";
 import { LOW_PASS_CONSTANTS } from "../constants";
 import {
@@ -72,6 +72,7 @@ const RoomEventSchema = z.object({
   event: z.discriminatedUnion("type", [
     ClientChangeMessageSchema,
     z.object({type: z.literal("YOUTUBE_QUEUE"), tracks: z.array(YoutubeTrackSchema)}),
+    z.object({ type: z.literal("YOUTUBE_PLAYBACK"), playback: YoutubePlaybackSchema.nullable() }),
     SetAudioSourcesSchema,
     SetPlaybackControlsSchema,
     ChatUpdateSchema,

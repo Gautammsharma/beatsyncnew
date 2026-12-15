@@ -49,6 +49,11 @@ export const handleOpen = (ws: ServerWebSocket<WSData>, server: BunServer) => {
   room.addClient(ws);
   sendToClient({ ws, message: { type: "ROOM_EVENT", event: { type: "YOUTUBE_QUEUE", tracks: room.youtubeTracks } } });
 
+  sendToClient({
+    ws,
+    message: { type: "ROOM_EVENT", event: { type: "YOUTUBE_PLAYBACK", playback: room.youtubePlayback } },
+  });
+
   const { audioSources, globalVolume, lowPassFreq } = room.getState();
   const now = epochNow();
 

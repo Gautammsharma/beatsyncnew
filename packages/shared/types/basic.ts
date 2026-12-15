@@ -4,6 +4,14 @@ import { CHAT_CONSTANTS } from "../constants";
 export const YoutubeTrackSchema = z.object({ id: z.string().regex(/^[\w-]{11}$/), title: z.string().min(1).max(300), artist: z.string().max(300) });
 export type YoutubeTrack = z.infer<typeof YoutubeTrackSchema>;
 
+export const YoutubePlaybackSchema = z.object({
+  videoId: YoutubeTrackSchema.shape.id,
+  playing: z.boolean(),
+  positionSeconds: z.number().min(0).max(86400),
+  executeAt: z.number(),
+});
+export type YoutubePlayback = z.infer<typeof YoutubePlaybackSchema>;
+
 export const GRID = {
   SIZE: 100,
   ORIGIN_X: 50,
