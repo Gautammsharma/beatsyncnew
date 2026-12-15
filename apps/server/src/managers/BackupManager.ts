@@ -1,3 +1,4 @@
+import { RedisClient } from "bun";
 import pLimit from "p-limit";
 import {
   cleanupOrphanedRooms,
@@ -11,6 +12,9 @@ import {
 import { globalManager } from "@/managers/GlobalManager";
 import type { RoomBackupType, ServerBackupType } from "@/managers/RoomManager";
 import { ServerBackupSchema } from "@/managers/RoomManager";
+
+const redis = process.env.REDIS_URL ? new RedisClient(process.env.REDIS_URL) : undefined;
+const snapshotKey = "beatsync:server:snapshot:v1";
 
 interface RoomRestoreResult {
   room: {
@@ -125,6 +129,11 @@ export class BackupManager {
         data: { rooms },
       };
 
+      if (redis) {
+        await redis.set(snapshotKey, JSON.stringify(backupData));
+        return;
+      }
+
       const filename = this.generateBackupFilename();
 
       // Upload to R2 using the utility function
@@ -147,22 +156,19 @@ export class BackupManager {
     try {
       console.log("🔍 Looking for state backups...");
 
-      // Get the latest backup file
-      const latestBackupKey = await getLatestFileWithPrefix(this.BACKUP_PREFIX);
-
-      if (!latestBackupKey) {
-        console.log("📭 No backups found");
-
-        // Still clean up orphaned rooms even if no backup exists
-        await this.cleanupOrphanedRooms();
-
-        return false;
+      let rawBackupData: unknown;
+      if (redis) {
+        const snapshot = await redis.get(snapshotKey);
+        if (snapshot === null) return false;
+        rawBackupData = JSON.parse(snapshot);
+      } else {
+        const latestBackupKey = await getLatestFileWithPrefix(this.BACKUP_PREFIX);
+        if (!latestBackupKey) {
+          await this.cleanupOrphanedRooms();
+          return false;
+        }
+        rawBackupData = await downloadJSON(latestBackupKey);
       }
-
-      console.log(`📥 Restoring from: ${latestBackupKey}`);
-
-      // Download and parse the backup
-      const rawBackupData = await downloadJSON(latestBackupKey);
 
       if (!rawBackupData) {
         throw new Error("Failed to read backup data");

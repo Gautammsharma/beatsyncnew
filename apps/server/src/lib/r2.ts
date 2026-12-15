@@ -23,7 +23,8 @@ const S3_CONFIG = {
 };
 
 const r2Client = new S3Client({
-  region: "auto",
+  region: process.env.S3_REGION ?? "auto",
+  forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
   endpoint: S3_CONFIG.ENDPOINT,
   credentials: {
     accessKeyId: S3_CONFIG.ACCESS_KEY_ID,
@@ -90,10 +91,10 @@ export function extractKeyFromUrl(url: string): string | null {
     // Parse the URL to handle it properly
     const urlParts = new URL(url);
 
-    // Extract the pathname and remove leading slash
-    const pathWithoutLeadingSlash = urlParts.pathname.startsWith("/")
-      ? urlParts.pathname.substring(1)
-      : urlParts.pathname;
+    const base = S3_CONFIG.PUBLIC_URL ? new URL(S3_CONFIG.PUBLIC_URL) : null;
+    const prefix = base ? base.pathname.replace(/\/$/, "") + "/" : "/";
+    if ((base && urlParts.origin !== base.origin) || !urlParts.pathname.startsWith(prefix)) return null;
+    const pathWithoutLeadingSlash = urlParts.pathname.slice(prefix.length);
 
     // Decode URL-encoded parts
     // Split by '/' to decode each part separately (roomId and fileName)
