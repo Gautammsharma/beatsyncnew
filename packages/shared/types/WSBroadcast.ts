@@ -1,3 +1,4 @@
+import { YoutubeTrackSchema } from "./basic";
 import { z } from "zod";
 import { LOW_PASS_CONSTANTS } from "../constants";
 import {
@@ -70,6 +71,7 @@ const RoomEventSchema = z.object({
   type: z.literal(ServerActionEnum.enum.ROOM_EVENT),
   event: z.discriminatedUnion("type", [
     ClientChangeMessageSchema,
+    z.object({type: z.literal("YOUTUBE_QUEUE"), tracks: z.array(YoutubeTrackSchema)}),
     SetAudioSourcesSchema,
     SetPlaybackControlsSchema,
     ChatUpdateSchema,

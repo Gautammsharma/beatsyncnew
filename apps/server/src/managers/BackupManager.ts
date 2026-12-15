@@ -46,6 +46,7 @@ export class BackupManager {
       const validAudioSources = roomData.audioSources.filter((_, index) => validationResults[index]);
 
       // Restore audio sources
+      room.youtubeTracks = roomData.youtubeTracks ?? [];
       room.setAudioSources(validAudioSources);
 
       // Restore client data

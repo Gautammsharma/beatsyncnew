@@ -1,3 +1,5 @@
+import { requireCanMutate } from "./middlewares";
+import { sendBroadcast } from "@/utils/responses";
 import { ClientActionEnum } from "@beatsync/shared";
 import { handleAudioSourceLoaded } from "@/websocket/handlers/handleAudioSourceLoaded";
 import { handleDeleteAudioSources } from "@/websocket/handlers/handleDeleteAudioSources";
@@ -116,6 +118,24 @@ export const WS_REGISTRY: WebsocketRegistry = {
   [ClientActionEnum.enum.SEND_CHAT_MESSAGE]: {
     handle: handleSendChatMessage,
     description: "Send a chat message to all clients in the room",
+  },
+  ADD_YOUTUBE_TRACK: {
+    description: "Add a YouTube song to the room",
+    handle: ({ ws, server, message }) => {
+      const { room } = requireCanMutate(ws);
+      if (
+        message.type !== "ADD_YOUTUBE_TRACK" ||
+        room.youtubeTracks.length >= 100 ||
+        room.youtubeTracks.some((t) => t.id === message.track.id)
+      )
+        return;
+      room.youtubeTracks.push(message.track);
+      sendBroadcast({
+        server,
+        roomId: ws.data.roomId,
+        message: { type: "ROOM_EVENT", event: { type: "YOUTUBE_QUEUE", tracks: room.youtubeTracks } },
+      });
+    },
   },
   [ClientActionEnum.enum.REORDER_AUDIO_SOURCES]: {
     handle: handleReorderAudioSources,

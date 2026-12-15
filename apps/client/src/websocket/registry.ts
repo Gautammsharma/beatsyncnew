@@ -1,3 +1,4 @@
+import { useYoutubeQueue } from "@/store/youtube";
 import { useChatStore } from "@/store/chat";
 import { useGlobalStore } from "@/store/global";
 import { getProbeStats, handleNTPResponse } from "@/utils/ntp";
@@ -11,6 +12,7 @@ type ScheduledAction = ExtractWSResponseFrom["SCHEDULED_ACTION"]["scheduledActio
 const ROOM_EVENT_REGISTRY: {
   [K in RoomEvent["type"]]: (event: Extract<RoomEvent, { type: K }>) => void;
 } = {
+  YOUTUBE_QUEUE: (event) => useYoutubeQueue.setState({ tracks: event.tracks }),
   CLIENT_CHANGE: (event) => {
     useGlobalStore.getState().setConnectedClients(event.clients);
   },

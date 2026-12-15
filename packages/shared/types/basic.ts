@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { CHAT_CONSTANTS } from "../constants";
 
+export const YoutubeTrackSchema = z.object({ id: z.string().regex(/^[\w-]{11}$/), title: z.string().min(1).max(300), artist: z.string().max(300) });
+export type YoutubeTrack = z.infer<typeof YoutubeTrackSchema>;
+
 export const GRID = {
   SIZE: 100,
   ORIGIN_X: 50,
